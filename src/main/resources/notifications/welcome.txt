@@ -1,0 +1,5 @@
+Subject: Welcome, {{name}}
+
+Hello {{name}},
+
+Your account is ready. You can change which messages you get, and when, in your settings.

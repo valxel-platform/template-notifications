@@ -1,0 +1,21 @@
+# OpenChoreo workload descriptor: how this worker runs and what it may reach. The build turns it
+# into the component's Workload; OpenChoreo creates the network policies from it.
+apiVersion: openchoreo.dev/v1alpha1
+metadata:
+  name: template-notifications
+# No endpoints: nothing calls a worker (VX-17). Health and metrics are on the platform's port only.
+endpoints: []
+dependencies:
+  # Amazon SES is reached over AWS's public API endpoint with the pod's own identity (EKS Pod
+  # Identity): grant ses:SendEmail on the NOTIFY_FROM identity only, nothing wider (VX-19).
+configurations:
+  env:
+    - name: NOTIFY_SENDER
+      value: ses
+    # The verified SES identity mail comes from; the pod's IAM role may only ses:SendEmail from it.
+    - name: NOTIFY_FROM
+      value: noreply@example.com
+    - name: NOTIFY_CONFIGURATION_SET
+      value: ""                  # SES configuration set that records bounces and complaints
+    - name: WORKER_TOPICS
+      value: local.template-service.notifications.v1   # <product>.<service>.notifications.v1

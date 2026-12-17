@@ -1,0 +1,38 @@
+# The template conformance suite (.github/scripts/conformance.py, managed by the platform): the built
+# image does what every notifications repo must. It starts against its own database and Kafka; a
+# person's preferences and then a request for them arrive on its topic: the worker applies both,
+# continuing the trace, and its sender reads the product's email flag for that person.
+image: "template-notifications:ci"  # the tag CI builds
+command: "./gradlew bootRun"  # conformance.py local: the app as a process
+# It serves no HTTP (no endpoints: nothing calls a worker), so it is up once Spring says so.
+ready_log: "Started Application"
+start_s: 120
+postgres: "postgres:17-alpine"
+kafka: "apache/kafka:4.1.0"
+env:
+  DATABASE_URL: "{postgres_jdbc}"
+  DATABASE_USER: postgres
+  DATABASE_PASSWORD: "{postgres_password}"
+  KAFKA_BOOTSTRAP: "{kafka}"
+  WORKER_TOPICS: conformance.template-service.notifications.v1
+  NOTIFY_SENDER: log
+  NOTIFY_POLL: PT1S
+  FLAGS_URL: "{ofrep}"
+  PRODUCT: conformance
+  ENVIRONMENT: ci
+  MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: "{otlp}/v1/traces"
+steps:
+  - produce:
+      topic: conformance.template-service.notifications.v1
+      key: p-1
+      value: {specversion: "1.0", id: e-1, source: conformance/accounts-api, type: valxel.notification.preferences.saved.v1,
+              time: "2026-11-04T12:00:00Z", data: {recipient: p-1, email: ada@example.com, email_opt_in: true}}
+    wait_s: 2
+  - produce:
+      topic: conformance.template-service.notifications.v1
+      key: p-1
+      value: {specversion: "1.0", id: e-2, source: conformance/accounts-api, type: valxel.notification.requested.v1,
+              time: "2026-11-04T12:00:01Z", data: {id: n-1, recipient: p-1, template: welcome, values: {name: Ada}}}
+    wait_s: 10
+# A notifications worker writes no audit records (its sources did).
+checks: [tracing, flags]

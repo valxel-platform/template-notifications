@@ -1,11 +1,14 @@
 # The template conformance suite (.github/scripts/conformance.py, managed by the platform): the built
 # image does what every notifications repo must. It starts against its own database and Kafka; a
 # person's preferences and then a request for them arrive on its topic: the worker applies both,
-# continuing the trace, and its sender reads the product's email flag for that person.
+# continuing the trace; its sender reads the product's email flag for that person and audits
+# and counts what it did (sent, or skipped when the flag is off).
 image: "template-notifications:ci"  # the tag CI builds
 command: "./gradlew bootRun"  # conformance.py local: the app as a process
 # It serves no HTTP (no endpoints: nothing calls a worker), so it is up once Spring says so.
 ready_log: "Started Application"
+# No HTTP server, so no /metrics: product events are read from the summary line, printed once a minute.
+events_from: logs
 start_s: 120
 postgres: "postgres:17-alpine"
 kafka: "apache/kafka:4.1.0"
@@ -17,6 +20,7 @@ env:
   WORKER_TOPICS: conformance.template-service.notifications.v1
   NOTIFY_SENDER: log
   NOTIFY_POLL: PT1S
+  AUDIT_SINK: log
   FLAGS_URL: "{ofrep}"
   PRODUCT: conformance
   ENVIRONMENT: ci
@@ -33,6 +37,6 @@ steps:
       key: p-1
       value: {specversion: "1.0", id: e-2, source: conformance/accounts-api, type: valxel.notification.requested.v1,
               time: "2026-11-04T12:00:01Z", data: {id: n-1, recipient: p-1, template: welcome, values: {name: Ada}}}
-    wait_s: 10
-# A notifications worker writes no audit records (its sources did).
-checks: [tracing, flags]
+    wait_s: 65   # past the first summary line
+# The send is audited (valxel.audit.v1, ids only) and counted as a product event.
+checks: [audit, tracing, flags, events]

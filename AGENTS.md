@@ -26,7 +26,8 @@ Run them before you call a change done.
 ## Conventions
 
 - No PHI in a template or its values: email isn't a private channel. Link to the product instead.
-- No email address, name or message content in logs, spans, events or error reports: ids only.
+- No email address, name or message content in logs, spans, events, audit records or error reports: ids only.
+- Every sent, skipped or failed notification is audited (`Auditor`), and counted as a product event.
 - Applying an event is idempotent, and an older preference never overwrites a newer one.
 - An event that breaks its contract goes to the dead-letter topic, never half-applied.
 - New behaviour goes behind its flag (`Flags.enabled`); sending email is behind `<product>.notifications.email`.
@@ -35,6 +36,6 @@ Run them before you call a change done.
 
 - `src/test/java/com/valxel/worker/probe/` and `src/test/resources/db/migration/V900__probes.sql`: the
   test-only handler the platform's own tests drive.
-- Platform packages (`audit`, `events`, `flags`, `outcomes`, `observability`): change them in the template,
+- Platform packages (`audit`, `json`, `events`, `flags`, `outcomes`, `observability`) and `contracts/audit/`: change them in the template,
   not per product.
 - `.github/workflows/security.yml` and `.github/scripts/`: managed by the platform.

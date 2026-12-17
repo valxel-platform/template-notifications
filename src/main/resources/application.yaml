@@ -99,6 +99,21 @@ app:
     namespace: ${FLAGS_NAMESPACE:}       # e.g. emr
     token: ${FLAGS_TOKEN:}               # only if the product's Flipt requires one for evaluation
     cache-seconds: ${FLAGS_CACHE_SECONDS:30}   # each answer is reused this long, per flag and user
+  # Audit trail (com.valxel.worker.audit): kafka in deployed environments, log locally.
+  audit:
+    sink: ${AUDIT_SINK:log}
+    bootstrap: ${AUDIT_KAFKA_BOOTSTRAP:}
+    topic: ${AUDIT_TOPIC:audit.v1}
+    # true: a notification whose audit record can't be published isn't sent (retried); required for phi and
+    # payments. false (general data only): records are sent without waiting, batched, and a Kafka
+    # outage drops records (logged) instead of holding notifications.
+    required: ${AUDIT_REQUIRED:true}
+    product: ${PRODUCT:}
+    environment: ${ENVIRONMENT:}
+    data-class: ${DATA_CLASS:general}    # general | phi | payments
+    # kafka: { security.protocol: SASL_SSL, sasl.mechanism: SCRAM-SHA-512, sasl.jaas.config: ... }
+    # phi and payments products must set security.protocol to SSL or SASL_SSL, or the service
+    # refuses to start (audit and events alike).
   # Email (com.valxel.worker.notify): ses in the platform (the pod's IAM role may only
   # ses:SendEmail from NOTIFY_FROM), log in dev and CI.
   notify:

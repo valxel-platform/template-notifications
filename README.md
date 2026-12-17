@@ -18,7 +18,12 @@ in order:
 3. **Their quiet hours,** in their own time zone. A notification in quiet hours waits until they end.
 4. **SES.** A failed send is retried with backoff, then marked failed and reported.
 
-Every outcome is a row in `notifications` (`status`, `reason`). Finished rows are deleted after 30 days.
+Every outcome is a row in `notifications` (`status`, `reason`); finished rows are deleted after 30 days.
+The lasting record is the audit trail: `notification.send` (success, then failure if SES gives up) and
+`notification.skip` (denied, with the reason), each naming the notification and the person by id
+only. The send is audited before SES is called, so no email leaves unrecorded; if the audit trail is
+down, the notification waits. The product events `notification_sent`, `_skipped` (by reason),
+`_deferred` and `_failed` count each outcome by template.
 
 **Templates** are plain-text files in `src/main/resources/notifications/<key>.txt`: a `Subject:` line,
 a blank line, then the body, with `{{name}}` filled from the request's values. Email isn't a private

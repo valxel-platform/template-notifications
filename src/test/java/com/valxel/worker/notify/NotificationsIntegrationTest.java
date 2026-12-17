@@ -9,11 +9,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.valxel.worker.audit.Actor;
+import com.valxel.worker.audit.AuditUnavailableException;
+import com.valxel.worker.audit.Auditor;
 import com.valxel.worker.events.Event;
 import com.valxel.worker.events.InvalidEventException;
 import com.valxel.worker.events.Position;
 import com.valxel.worker.flags.Flags;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -51,6 +55,9 @@ class NotificationsIntegrationTest {
     @Autowired Sender sender;
     @MockitoBean EmailSender email;
     @MockitoBean Flags flags;
+    @MockitoBean Auditor auditor;
+
+    static final Actor SELF = Actor.service("template-notifications");
 
     private long offset;
 
@@ -93,6 +100,8 @@ class NotificationsIntegrationTest {
         verify(email).send(eq("ada@example.com"), eq(new Templates.Message("Welcome, Ada",
                 "Hello Ada,\n\nYour account is ready. You can change which messages you get, and when, in your settings.\n")));
         verify(flags).enabled("emr.notifications.email", "p-1");
+        verify(auditor).record("notification.send", SELF, "notification", List.of("n-1"), "success", "", "p-1",
+                Map.of("template", "welcome"));
         assertThat(sender.sendDue(NOON)).isZero();
     }
 
@@ -109,6 +118,10 @@ class NotificationsIntegrationTest {
         assertThat(row("n-2")).containsEntry("status", "skipped").containsEntry("reason", "no_contact");
         assertThat(row("n-3")).containsEntry("status", "skipped").containsEntry("reason", "flag_off");
         verify(email, never()).send(anyString(), any());
+        verify(auditor).record("notification.skip", SELF, "notification", List.of("n-1"), "denied", "opted_out", "p-1",
+                Map.of("template", "welcome"));
+        verify(auditor).record("notification.skip", SELF, "notification", List.of("n-2"), "denied", "no_contact", "p-2",
+                Map.of("template", "welcome"));
     }
 
     @Test
@@ -138,6 +151,19 @@ class NotificationsIntegrationTest {
         }
         sender.sendDue(now);
         assertThat(row("n-1")).containsEntry("status", "failed").containsEntry("reason", "send");
+        verify(auditor).record("notification.send", SELF, "notification", List.of("n-1"), "failure", "send", "p-1",
+                Map.of("attempts", 5, "template", "welcome"));
+    }
+
+    @Test
+    void anAuditTrailThatsDownSendsNothing() {
+        prefs("p-1", "\"email\":\"ada@example.com\",\"email_opt_in\":true");
+        request("n-1", "p-1");
+        when(auditor.record(anyString(), any(), anyString(), any(), anyString(), anyString(), anyString(), any()))
+                .thenThrow(new AuditUnavailableException("down", null));
+        sender.sendDue(NOON);
+        verify(email, never()).send(anyString(), any());
+        assertThat(row("n-1")).containsEntry("status", "pending");
     }
 
     @Test

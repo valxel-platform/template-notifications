@@ -7,7 +7,8 @@ image: "template-notifications:ci"  # the tag CI builds
 command: "./gradlew bootRun"  # conformance.py local: the app as a process
 # It serves no HTTP (no endpoints: nothing calls a worker), so it is up once Spring says so.
 ready_log: "Started Application"
-metrics: http://127.0.0.1:8081/actuator/prometheus
+# No HTTP server, so no /metrics: product events are read from the summary line, printed once a minute.
+events_from: logs
 start_s: 120
 postgres: "postgres:17-alpine"
 kafka: "apache/kafka:4.1.0"
@@ -36,6 +37,6 @@ steps:
       key: p-1
       value: {specversion: "1.0", id: e-2, source: conformance/accounts-api, type: valxel.notification.requested.v1,
               time: "2026-11-04T12:00:01Z", data: {id: n-1, recipient: p-1, template: welcome, values: {name: Ada}}}
-    wait_s: 10
+    wait_s: 65   # past the first summary line
 # The send is audited (valxel.audit.v1, ids only) and counted as a product event.
 checks: [audit, tracing, flags, events]
